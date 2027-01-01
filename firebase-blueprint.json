@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Per-user LoopWall power and playback preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Matches Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name (0-100 chars)." },
+        "preferredPowerMode": { "type": "string", "enum": ["ULTRA_ECO", "BALANCED", "SMOOTH"] },
+        "autoPauseOnBatterySaver": { "type": "boolean" },
+        "defaultMuted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "displayName", "preferredPowerMode", "autoPauseOnBatterySaver", "defaultMuted", "createdAt", "updatedAt"]
+    },
+    "WallpaperPreset": {
+      "title": "WallpaperPreset",
+      "description": "Saved video/canvas live wallpaper preset with trim window, loop settings, and power caps.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "sourceLabel": { "type": "string" },
+        "videoUri": { "type": "string", "description": "Optional content URI reference string (never raw video bytes)." },
+        "sourceType": { "type": "string", "enum": ["VIDEO_URI", "AMBIENT_DEFAULT", "AI_CANVAS"] },
+        "trimStartMs": { "type": "integer" },
+        "trimEndMs": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "loopEnabled": { "type": "boolean" },
+        "playbackSpeed": { "type": "number" },
+        "muted": { "type": "boolean" },
+        "scaleMode": { "type": "string", "enum": ["CROP_FILL", "FIT_CENTER", "STRETCH"] },
+        "pauseOnBatterySaver": { "type": "boolean" },
+        "fpsCap": { "type": "integer" },
+        "storageMode": { "type": "string", "enum": ["ZERO_COPY", "LIGHT_CACHE"] },
+        "estimatedSizeKb": { "type": "integer" },
+        "aiMood": { "type": "string" },
+        "aiPaletteHex": { "type": "string" },
+        "activeFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["name", "sourceLabel", "sourceType", "trimStartMs", "trimEndMs", "durationMs", "loopEnabled", "playbackSpeed", "muted", "scaleMode", "pauseOnBatterySaver", "fpsCap", "storageMode", "estimatedSizeKb", "activeFlag", "createdAt", "updatedAt"]
+    },
+    "AiCreationLog": {
+      "title": "AiCreationLog",
+      "description": "Metadata log for Gemini AI wallpaper concepts, image prompts, video/image analysis, and optimization advice.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "mode": { "type": "string", "enum": ["IMAGE_GEN", "MOTION_CANVAS", "VIDEO_ANALYSIS", "IMAGE_ANALYSIS", "QUICK_TIP", "DEEP_THINK"] },
+        "prompt": { "type": "string" },
+        "aspectRatio": { "type": "string" },
+        "imageSize": { "type": "string" },
+        "summary": { "type": "string" },
+        "recommendedLoopStartMs": { "type": "integer" },
+        "recommendedLoopEndMs": { "type": "integer" },
+        "paletteHex": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["title", "mode", "prompt", "summary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and default battery preferences."
+    },
+    "/users/{userId}/presets/{presetId}": {
+      "schema": { "$ref": "#/entities/WallpaperPreset" },
+      "description": "User-owned live wallpaper presets synced across sessions."
+    },
+    "/users/{userId}/aiCreations/{creationId}": {
+      "schema": { "$ref": "#/entities/AiCreationLog" },
+      "description": "User-owned AI creative studio prompt and analysis history."
+    }
+  }
+}

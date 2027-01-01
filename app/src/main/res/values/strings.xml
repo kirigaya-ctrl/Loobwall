@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">LoopWall</string>
+    <string name="wallpaper_description">Battery-smart video live wallpaper with seamless looping and precision trimming. Zero storage permissions required.</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_presets">Presets</string>
+    <string name="nav_ai">AI Lab</string>
+    <string name="nav_eco">Eco</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="pick_video">Pick Video</string>
+    <string name="apply_wallpaper">Set Wallpaper</string>
+    <string name="save_preset">Save Preset</string>
+</resources>

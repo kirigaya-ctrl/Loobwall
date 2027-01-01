@@ -1,0 +1,228 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPowerMode(mode) {
+      return mode in ['ULTRA_ECO', 'BALANCED', 'SMOOTH'];
+    }
+
+    function isValidSourceType(t) {
+      return t in ['VIDEO_URI', 'AMBIENT_DEFAULT', 'AI_CANVAS'];
+    }
+
+    function isValidScaleMode(m) {
+      return m in ['CROP_FILL', 'FIT_CENTER', 'STRETCH'];
+    }
+
+    function isValidStorageMode(m) {
+      return m in ['ZERO_COPY', 'LIGHT_CACHE'];
+    }
+
+    function isValidFpsCap(fps) {
+      return fps is int && fps in [15, 24, 30, 60];
+    }
+
+    function isValidAiMode(m) {
+      return m in ['IMAGE_GEN', 'MOTION_CANVAS', 'VIDEO_ANALYSIS', 'IMAGE_ANALYSIS', 'QUICK_TIP', 'DEEP_THINK'];
+    }
+
+    // Validation blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.displayName is string &&
+             data.displayName.size() <= 100 &&
+             data.preferredPowerMode is string &&
+             isValidPowerMode(data.preferredPowerMode) &&
+             data.autoPauseOnBatterySaver is bool &&
+             data.defaultMuted is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation blueprint: WallpaperPreset
+    function isValidWallpaperPreset(data) {
+      return data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 80 &&
+             data.sourceLabel is string &&
+             data.sourceLabel.size() <= 120 &&
+             (!('videoUri' in data) || (data.videoUri is string && data.videoUri.size() <= 1024)) &&
+             data.sourceType is string &&
+             isValidSourceType(data.sourceType) &&
+             data.trimStartMs is int &&
+             data.trimStartMs >= 0 &&
+             data.trimStartMs <= 3600000 &&
+             data.trimEndMs is int &&
+             data.trimEndMs >= 0 &&
+             data.trimEndMs <= 3600000 &&
+             data.trimEndMs >= data.trimStartMs &&
+             data.durationMs is int &&
+             data.durationMs >= 0 &&
+             data.durationMs <= 3600000 &&
+             data.loopEnabled is bool &&
+             (data.playbackSpeed is int || data.playbackSpeed is float) &&
+             data.playbackSpeed >= 0.25 &&
+             data.playbackSpeed <= 2.0 &&
+             data.muted is bool &&
+             data.scaleMode is string &&
+             isValidScaleMode(data.scaleMode) &&
+             data.pauseOnBatterySaver is bool &&
+             isValidFpsCap(data.fpsCap) &&
+             data.storageMode is string &&
+             isValidStorageMode(data.storageMode) &&
+             data.estimatedSizeKb is int &&
+             data.estimatedSizeKb >= 0 &&
+             data.estimatedSizeKb <= 5000000 &&
+             (!('aiMood' in data) || (data.aiMood is string && data.aiMood.size() <= 60)) &&
+             (!('aiPaletteHex' in data) || (data.aiPaletteHex is string && data.aiPaletteHex.size() <= 64)) &&
+             data.activeFlag is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Validation blueprint: AiCreationLog
+    function isValidAiCreationLog(data) {
+      return data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 100 &&
+             data.mode is string &&
+             isValidAiMode(data.mode) &&
+             data.prompt is string &&
+             data.prompt.size() >= 1 &&
+             data.prompt.size() <= 1000 &&
+             (!('aspectRatio' in data) || (data.aspectRatio is string && data.aspectRatio.size() <= 16)) &&
+             (!('imageSize' in data) || (data.imageSize is string && data.imageSize.size() <= 8)) &&
+             data.summary is string &&
+             data.summary.size() <= 2000 &&
+             (!('recommendedLoopStartMs' in data) || (data.recommendedLoopStartMs is int && data.recommendedLoopStartMs >= 0 && data.recommendedLoopStartMs <= 3600000)) &&
+             (!('recommendedLoopEndMs' in data) || (data.recommendedLoopEndMs is int && data.recommendedLoopEndMs >= 0 && data.recommendedLoopEndMs <= 3600000)) &&
+             (!('paletteHex' in data) || (data.paletteHex is string && data.paletteHex.size() <= 64)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // /users/{userId}
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'preferredPowerMode',
+                         'autoPauseOnBatterySaver', 'defaultMuted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'preferredPowerMode',
+                         'autoPauseOnBatterySaver', 'defaultMuted', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'preferredPowerMode',
+                         'autoPauseOnBatterySaver', 'defaultMuted', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // /users/{userId}/presets/{presetId}
+      match /presets/{presetId} {
+        allow get: if isOwner(userId) && isValidId(presetId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(presetId) &&
+                         incoming().keys().hasAll([
+                           'name', 'sourceLabel', 'sourceType', 'trimStartMs', 'trimEndMs',
+                           'durationMs', 'loopEnabled', 'playbackSpeed', 'muted', 'scaleMode',
+                           'pauseOnBatterySaver', 'fpsCap', 'storageMode', 'estimatedSizeKb',
+                           'activeFlag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'name', 'sourceLabel', 'videoUri', 'sourceType', 'trimStartMs', 'trimEndMs',
+                           'durationMs', 'loopEnabled', 'playbackSpeed', 'muted', 'scaleMode',
+                           'pauseOnBatterySaver', 'fpsCap', 'storageMode', 'estimatedSizeKb',
+                           'aiMood', 'aiPaletteHex', 'activeFlag', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidWallpaperPreset(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(presetId) &&
+                         isValidWallpaperPreset(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'sourceLabel', 'videoUri', 'sourceType', 'trimStartMs', 'trimEndMs',
+                           'durationMs', 'loopEnabled', 'playbackSpeed', 'muted', 'scaleMode',
+                           'pauseOnBatterySaver', 'fpsCap', 'storageMode', 'estimatedSizeKb',
+                           'aiMood', 'aiPaletteHex', 'activeFlag', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(presetId);
+      }
+
+      // /users/{userId}/aiCreations/{creationId}
+      match /aiCreations/{creationId} {
+        allow get: if isOwner(userId) && isValidId(creationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(creationId) &&
+                         incoming().keys().hasAll([
+                           'title', 'mode', 'prompt', 'summary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'title', 'mode', 'prompt', 'aspectRatio', 'imageSize', 'summary',
+                           'recommendedLoopStartMs', 'recommendedLoopEndMs', 'paletteHex',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAiCreationLog(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(creationId) &&
+                         isValidAiCreationLog(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'summary', 'recommendedLoopStartMs', 'recommendedLoopEndMs',
+                           'paletteHex', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(creationId);
+      }
+    }
+  }
+}

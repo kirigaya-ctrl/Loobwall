@@ -1,0 +1,6 @@
+{
+  "name": "LoopWall",
+  "description": "Ultra-lightweight video live wallpaper studio with seamless looping, precision trimming, zero storage permissions, cloud preset sync, and AI creative studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
